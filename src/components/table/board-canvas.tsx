@@ -80,7 +80,7 @@ export default function BoardCanvas({
       const g = geometry.gridSize;
       for (const token of dataRef.current.tokens) {
         const container = new Container();
-        container.name = token.id;
+        container.label = token.id;
         container.x = token.x * g;
         container.y = token.y * g;
         container.eventMode = "static";
@@ -286,7 +286,7 @@ export default function BoardCanvas({
         if (dragRef.current) {
           const drag = dragRef.current;
           const point = world.toLocal(event.global);
-          const container = layer.children.find((child) => child.name === drag.id);
+          const container = layer.children.find((child) => child.label === drag.id);
           if (container) {
             container.x = Math.round((point.x - drag.dx) / 8) * 8;
             container.y = Math.round((point.y - drag.dy) / 8) * 8;
@@ -317,7 +317,7 @@ export default function BoardCanvas({
 
         const geometryNow = dataRef.current.board;
         const token = dataRef.current.tokens.find((t) => t.id === drag.id);
-        const container = layer.children.find((child) => child.name === drag.id);
+        const container = layer.children.find((child) => child.label === drag.id);
         if (!token || !container) return;
 
         const g = geometryNow.gridSize;

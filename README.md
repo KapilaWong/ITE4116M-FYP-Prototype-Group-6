@@ -57,6 +57,14 @@ The player account already owns the *Vale* token, so drag works immediately.
 | `npm run smoke` | Live realtime smoke test against a running dev server |
 | `npm run art` | Regenerate the pixel-art SVGs |
 
+### Testing
+
+- `npm test` runs the unit suite (dice parser, keep-high/low, advantage, templates, room codes).
+- `npm run smoke` logs in as the GM and player, then checks chat, dice, token sync and the
+  "only your own token" permission against a live server. This is the fastest integration check.
+- `npm run test:e2e` runs the Playwright suite. It needs a browser download first
+  (`npx playwright install chromium`); the suite expects a server on `:3000` and reuses one if running.
+
 ---
 
 ## Stack
