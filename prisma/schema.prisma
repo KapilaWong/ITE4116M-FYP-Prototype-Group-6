@@ -1,0 +1,386 @@
+// Pixel VTT — data model
+// SQLite for development; the schema avoids provider-specific types so it can be
+// switched to PostgreSQL by changing `provider` and DATABASE_URL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------- identity
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  email        String   @unique
+  passwordHash String
+  role         String   @default("PLAYER") // PLAYER | GM | ADMIN
+  displayName  String
+  bio          String   @default("")
+  avatarColor  String   @default("#ffc857")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  sessions       AuthSession[]
+  roomsHosted    Room[]         @relation("RoomHost")
+  memberships    RoomMember[]
+  invitesMade    RoomInvite[]   @relation("InviteCreator")
+  characters     Character[]
+  tokensOwned    Token[]        @relation("TokenOwner")
+  campaigns      Campaign[]
+  messages       ChatMessage[]
+  rolls          DiceRoll[]
+  scores         Score[]
+  feedback       Feedback[]
+  auditLogs      AuditLog[]
+  aiRequests     AiRequest[]
+  sessionRecords SessionRecord[]
+}
+
+model AuthSession {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  userAgent String   @default("")
+  ip        String   @default("")
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  revokedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  target    String   @default("")
+  meta      String   @default("{}")
+  ip        String   @default("")
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------- rooms
+
+model Room {
+  id          String    @id @default(cuid())
+  code        String    @unique
+  title       String
+  description String    @default("")
+  gameType    String    @default("TRPG") // TRPG | BOARD
+  systemId    String    @default("emberfall")
+  privacy     String    @default("PUBLIC") // PUBLIC | PRIVATE
+  maxPlayers  Int       @default(6)
+  status      String    @default("SCHEDULED") // SCHEDULED | LIVE | ENDED
+  scheduledAt DateTime?
+  hostId      String
+  campaignId  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  host     User          @relation("RoomHost", fields: [hostId], references: [id], onDelete: Cascade)
+  campaign Campaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  members  RoomMember[]
+  invites  RoomInvite[]
+  board    Board?
+  tokens   Token[]
+  messages ChatMessage[]
+  rolls    DiceRoll[]
+  turn     TurnState?
+  decks    Deck[]
+  scores   Score[]
+  events   GameEvent[]
+
+  @@index([status, privacy])
+}
+
+model RoomMember {
+  id       String   @id @default(cuid())
+  roomId   String
+  userId   String
+  role     String   @default("PLAYER") // GM | PLAYER
+  joinedAt DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, userId])
+  @@index([userId])
+}
+
+model RoomInvite {
+  id          String    @id @default(cuid())
+  roomId      String
+  code        String    @unique
+  createdById String
+  expiresAt   DateTime?
+  maxUses     Int       @default(0) // 0 = unlimited
+  uses        Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  room      Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  createdBy User @relation("InviteCreator", fields: [createdById], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------- board
+
+model Board {
+  id        String  @id @default(cuid())
+  roomId    String  @unique
+  name      String  @default("Untitled Map")
+  imageUrl  String  @default("/art/maps/emberfall-vault.svg")
+  gridSize  Int     @default(64)
+  cols      Int     @default(16)
+  rows      Int     @default(12)
+  offsetX   Int     @default(0)
+  offsetY   Int     @default(0)
+  gridColor String  @default("#ffffff22")
+  createdAt DateTime @default(now())
+
+  room   Room    @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  tokens Token[]
+}
+
+model Token {
+  id          String  @id @default(cuid())
+  roomId      String
+  boardId     String
+  name        String
+  kind        String  @default("PC") // PC | NPC | PROP
+  imageUrl    String  @default("")
+  color       String  @default("#ffc857")
+  x           Float   @default(0) // grid cell coordinates
+  y           Float   @default(0)
+  size        Int     @default(1)
+  ownerId     String?
+  characterId String?  @unique
+  visible     Boolean @default(true)
+  z           Int     @default(0)
+
+  room      Room       @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  board     Board      @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  owner     User?      @relation("TokenOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  character Character? @relation(fields: [characterId], references: [id], onDelete: SetNull)
+
+  @@index([roomId])
+}
+
+// ---------------------------------------------------------------- play
+
+model ChatMessage {
+  id         String   @id @default(cuid())
+  roomId     String
+  userId     String?
+  authorName String
+  body       String
+  kind       String   @default("CHAT") // CHAT | SYSTEM | ROLL
+  createdAt  DateTime @default(now())
+
+  room Room  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([roomId, createdAt])
+}
+
+model DiceRoll {
+  id        String   @id @default(cuid())
+  roomId    String
+  userId    String
+  formula   String
+  results   String   @default("[]") // JSON array of individual dice
+  modifier  Int      @default(0)
+  total     Int
+  label     String   @default("")
+  createdAt DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+}
+
+model TurnState {
+  id      String  @id @default(cuid())
+  roomId  String  @unique
+  order   String  @default("[]") // JSON [{tokenId,name,initiative}]
+  current Int     @default(0)
+  round   Int     @default(1)
+  active  Boolean @default(false)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+}
+
+model Score {
+  id     String @id @default(cuid())
+  roomId String
+  userId String?
+  label  String
+  value  Int    @default(0)
+
+  room Room  @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([roomId])
+}
+
+model GameEvent {
+  id        String   @id @default(cuid())
+  roomId    String
+  type      String
+  payload   String   @default("{}")
+  createdAt DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, createdAt])
+}
+
+// ---------------------------------------------------------------- TRPG
+
+model Character {
+  id         String   @id @default(cuid())
+  ownerId    String
+  roomId     String?
+  campaignId String?
+  name       String
+  ancestry   String   @default("Human")
+  className  String   @default("Adventurer")
+  level      Int      @default(1)
+  hp         Int      @default(10)
+  maxHp      Int      @default(10)
+  ac         Int      @default(10)
+  portrait   String   @default("")
+  data       String   @default("{}") // JSON: attributes, skills, inventory, notes
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  owner User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  token Token?
+
+  @@index([ownerId])
+}
+
+model Campaign {
+  id          String   @id @default(cuid())
+  hostId      String
+  title       String
+  description String   @default("")
+  systemId    String   @default("emberfall")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  host          User            @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  rooms         Room[]
+  npcs          Npc[]
+  quests        Quest[]
+  sessionRecords SessionRecord[]
+}
+
+model Npc {
+  id          String @id @default(cuid())
+  campaignId  String
+  name        String
+  role        String @default("")
+  description String @default("")
+  stats       String @default("{}")
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId])
+}
+
+model Quest {
+  id          String @id @default(cuid())
+  campaignId  String
+  title       String
+  description String @default("")
+  status      String @default("OPEN") // OPEN | DONE
+  reward      String @default("")
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId])
+}
+
+model SessionRecord {
+  id         String   @id @default(cuid())
+  campaignId String
+  userId     String?
+  title      String
+  summary    String   @default("")
+  playedAt   DateTime @default(now())
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user     User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([campaignId])
+}
+
+// ---------------------------------------------------------------- board game
+
+model Deck {
+  id        String   @id @default(cuid())
+  roomId    String
+  name      String
+  discard   String   @default("[]")
+  createdAt DateTime @default(now())
+
+  room  Room   @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  cards Card[]
+
+  @@index([roomId])
+}
+
+model Card {
+  id       String  @id @default(cuid())
+  deckId   String
+  name     String
+  suit     String  @default("")
+  value    Int     @default(0)
+  effect   String  @default("")
+  zone     String  @default("DECK") // DECK | HAND | DISCARD | TABLE
+  ownerId  String?
+  position Int     @default(0)
+
+  deck Deck @relation(fields: [deckId], references: [id], onDelete: Cascade)
+
+  @@index([deckId, zone])
+}
+
+// ---------------------------------------------------------------- system
+
+model Feedback {
+  id        String   @id @default(cuid())
+  userId    String?
+  rating    Int      @default(5)
+  message   String
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+// Reserved for the AI phase. Rows are only written by a real provider later.
+model AiRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  roomId    String?
+  kind      String // RULES | CONTENT | SUMMARY
+  prompt    String
+  output    String   @default("")
+  status    String   @default("PENDING") // PENDING | DONE | ERROR | DISABLED
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
