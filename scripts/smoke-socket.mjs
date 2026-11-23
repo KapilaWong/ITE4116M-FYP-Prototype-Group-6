@@ -1,4 +1,4 @@
-// Dev smoke test for the realtime layer.
+﻿// Dev smoke test for the realtime layer.
 // Auth -> socket -> chat -> dice -> token move -> role permissions.
 // Requires `npm run dev` on port 3000 and the seeded database.
 import { io } from "socket.io-client";
@@ -6,14 +6,15 @@ import { PrismaClient } from "@prisma/client";
 
 const prisma = new PrismaClient();
 const base = process.env.BASE_URL ?? "http://localhost:3000";
+const password = process.env.SMOKE_PASSWORD ?? process.env.SEED_PASSWORD ?? "adventure123";
 let failures = 0;
 
 function check(condition, label) {
   if (condition) {
-    console.log(`  ✔ ${label}`);
+    console.log(`  âœ” ${label}`);
   } else {
     failures++;
-    console.error(`  ✖ ${label}`);
+    console.error(`  âœ– ${label}`);
   }
 }
 
@@ -71,7 +72,7 @@ if (!room) {
   process.exit(1);
 }
 
-const gm = await connect(await login("gm@emberfall.dev", "adventure123"));
+const gm = await connect(await login("gm@emberfall.dev", password));
 const gmStatePromise = waitFor(gm, "room:state");
 gm.emit("room:join", { roomId: room.id });
 const gmState = await gmStatePromise;
@@ -101,7 +102,7 @@ gm.close();
 await new Promise((resolve) => setTimeout(resolve, 300));
 
 // Player permissions
-const player = await connect(await login("player@emberfall.dev", "adventure123"));
+const player = await connect(await login("player@emberfall.dev", password));
 const playerState = waitFor(player, "room:state");
 player.emit("room:join", { roomId: room.id });
 const state = await playerState;
@@ -124,5 +125,5 @@ if (failures) {
   console.error(`\n${failures} check(s) failed`);
   process.exit(1);
 }
-console.log("\n✔ realtime smoke test passed");
+console.log("\nâœ” realtime smoke test passed");
 process.exit(0);
