@@ -45,10 +45,13 @@ export async function verifySession(token: string): Promise<SessionPayload | nul
 }
 
 export function sessionCookieOptions(days = 7) {
+  // COOKIE_SECURE=false allows plain-HTTP deployments (IP access without TLS).
+  const secure =
+    process.env.COOKIE_SECURE !== "false" && process.env.NODE_ENV === "production";
   return {
     httpOnly: true,
     sameSite: "lax" as const,
-    secure: process.env.NODE_ENV === "production",
+    secure,
     path: "/",
     maxAge: days * 24 * 60 * 60,
   };

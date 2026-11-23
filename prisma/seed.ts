@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../src/lib/db";
 import { createRoomFromTemplate } from "../src/lib/room-service";
 
-const PASSWORD = "adventure123";
+const PASSWORD = process.env.SEED_PASSWORD ?? "adventure123";
 
 async function main() {
   console.log("Seeding Pixel VTT…");
