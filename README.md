@@ -110,6 +110,7 @@ A future local model plugs into `src/lib/ai/provider.ts`; the `ai_requests` tabl
 
 - `PLAN.md` — scope, phases, traceability
 - `docs/ARCHITECTURE.md` — system design, data model, socket protocol, RBAC
+- `docs/TECH-STACK.md` — current libraries, versions, infrastructure and the planned AI/data roadmap
 - `docs/USER-GUIDE.md` — GM and player walkthrough
 - `docs/DEMO-SCRIPT.md` — 5-minute demo
 - `docs/DEPLOYMENT.md` — VPS/systemd/nginx deployment (and the live instance)

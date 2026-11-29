@@ -1,5 +1,7 @@
 # Architecture
 
+> Library versions, infrastructure and the planned AI/data roadmap: [`docs/TECH-STACK.md`](./TECH-STACK.md).
+
 ## 1. Shape
 
 ```
